@@ -1,0 +1,44 @@
+using System;
+
+namespace query_attendance
+{
+    public static class CountdownService
+    {
+        private static readonly TimeSpan EarliestEnd = new TimeSpan(17, 30, 0);
+        private static readonly TimeSpan LatestEnd = new TimeSpan(18, 30, 0);
+        private static readonly TimeSpan WorkDaySpan = new TimeSpan(9, 0, 0);
+
+        public static TimeSpan CalculateEndTime(string clockInTimeStr)
+        {
+            if (!TimeSpan.TryParse(clockInTimeStr, out var clockIn))
+                return EarliestEnd;
+
+            var rawEnd = clockIn.Add(WorkDaySpan);
+
+            if (rawEnd < EarliestEnd) return EarliestEnd;
+            if (rawEnd > LatestEnd) return LatestEnd;
+            return rawEnd;
+        }
+
+        public static string FormatSecondLine(TimeSpan endTime)
+        {
+            var now = DateTime.Now.TimeOfDay;
+
+            if (now < endTime)
+            {
+                var remaining = endTime - now;
+                return $"距離下班: {remaining.Hours:D2}:{remaining.Minutes:D2}";
+            }
+            else
+            {
+                var overtime = now - endTime;
+                return $"該下班啦! 超時: {overtime.Hours:D2}:{overtime.Minutes:D2}";
+            }
+        }
+
+        public static bool IsOvertime(TimeSpan endTime)
+        {
+            return DateTime.Now.TimeOfDay >= endTime;
+        }
+    }
+}
