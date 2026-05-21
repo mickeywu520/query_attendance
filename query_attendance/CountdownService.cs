@@ -27,12 +27,12 @@ namespace query_attendance
             if (now < endTime)
             {
                 var remaining = endTime - now;
-                return $"距離下班: {remaining.Hours:D2}:{remaining.Minutes:D2}";
+                return $"距離下班: {remaining.Hours:D2}:{remaining.Minutes:D2}:{remaining.Seconds:D2}";
             }
             else
             {
                 var overtime = now - endTime;
-                return $"該下班啦! 超時: {overtime.Hours:D2}:{overtime.Minutes:D2}";
+                return $"該下班啦! 超時: {overtime.Hours:D2}:{overtime.Minutes:D2}:{overtime.Seconds:D2}";
             }
         }
 

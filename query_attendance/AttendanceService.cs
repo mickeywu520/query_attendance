@@ -278,7 +278,8 @@ namespace query_attendance
                     // Return the first "上班" (clock-in) actual time
                     if (cardType.Contains("上班") || cardType.Contains("上"))
                     {
-                        return actual;
+                        var timeMatch = Regex.Match(actual, @"\d{2}:\d{2}");
+                        return timeMatch.Success ? timeMatch.Value : actual;
                     }
                 }
             }

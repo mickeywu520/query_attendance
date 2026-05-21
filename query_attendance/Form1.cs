@@ -39,40 +39,55 @@ namespace query_attendance
             this.ShowInTaskbar = false;
             this.TopMost = true;
             this.StartPosition = FormStartPosition.Manual;
-            this.Size = new Size(300, 80);
+            this.Size = new Size(320, 56);
             this.BackColor = Color.Black;
             this.TransparencyKey = Color.Black;
 
+            var table = new TableLayoutPanel();
+            table.Dock = DockStyle.Fill;
+            table.ColumnCount = 1;
+            table.RowCount = 2;
+            table.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+            table.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+            table.Margin = new Padding(0);
+            table.Padding = new Padding(0);
+            table.BackColor = Color.Transparent;
+
             lblLine1 = new Label();
             lblLine1.Text = "請設定帳密";
-            lblLine1.ForeColor = Color.Red;
-            lblLine1.Font = new Font("Microsoft JhengHei", 16, FontStyle.Bold);
+            lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
+            lblLine1.Font = new Font("Microsoft JhengHei", 12, FontStyle.Bold);
             lblLine1.TextAlign = ContentAlignment.MiddleCenter;
-            lblLine1.Dock = DockStyle.Top;
-            lblLine1.Height = 40;
+            lblLine1.Dock = DockStyle.Fill;
+            lblLine1.Margin = new Padding(0);
+            lblLine1.Padding = new Padding(0);
             lblLine1.BackColor = Color.Transparent;
-            this.Controls.Add(lblLine1);
+            table.Controls.Add(lblLine1, 0, 0);
 
             lblLine2 = new Label();
             lblLine2.Text = "Tray 右鍵 > 帳號/密碼";
-            lblLine2.ForeColor = Color.Yellow;
-            lblLine2.Font = new Font("Microsoft JhengHei", 13, FontStyle.Bold);
+            lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
+            lblLine2.Font = new Font("Microsoft JhengHei", 10, FontStyle.Bold);
             lblLine2.TextAlign = ContentAlignment.MiddleCenter;
             lblLine2.Dock = DockStyle.Fill;
+            lblLine2.Margin = new Padding(0);
+            lblLine2.Padding = new Padding(0);
             lblLine2.BackColor = Color.Transparent;
-            this.Controls.Add(lblLine2);
+            table.Controls.Add(lblLine2, 0, 1);
+
+            this.Controls.Add(table);
 
             this.MouseDown += DragWindow;
-            foreach (Control c in this.Controls)
-                c.MouseDown += DragWindow;
+            table.MouseDown += DragWindow;
+            lblLine1.MouseDown += DragWindow;
+            lblLine2.MouseDown += DragWindow;
 
             trayMenu = new ContextMenuStrip();
             trayMenu.Items.Add("獲取時間", null, async (s, e) => await QueryAndUpdateAsync());
             trayMenu.Items.Add(new ToolStripSeparator());
-            trayMenu.Items.Add("帳號", null, SetUsername);
-            trayMenu.Items.Add("密碼", null, SetPassword);
+            trayMenu.Items.Add("帳號密碼", null, SetCredentials);
             trayMenu.Items.Add(new ToolStripSeparator());
-            trayMenu.Items.Add("顯示視窗", null, ShowWindow);
+            trayMenu.Items.Add("恢復預設", null, ResetPosition);
             trayMenu.Items.Add("離開", null, ExitApp);
 
             trayIcon = new NotifyIcon();
@@ -80,7 +95,7 @@ namespace query_attendance
             trayIcon.Icon = SystemIcons.Application;
             trayIcon.ContextMenuStrip = trayMenu;
             trayIcon.Visible = true;
-            trayIcon.DoubleClick += ShowWindow;
+            trayIcon.DoubleClick += ResetPosition;
 
             countdownTimer = new Timer();
             countdownTimer.Interval = 1000;
@@ -121,10 +136,12 @@ namespace query_attendance
             }
         }
 
-        private void ShowWindow(object sender, EventArgs e)
+        private void ResetPosition(object sender, EventArgs e)
         {
             this.Show();
             this.WindowState = FormWindowState.Normal;
+            var screen = Screen.PrimaryScreen.WorkingArea;
+            this.Location = new Point(screen.Right - this.Width, screen.Bottom - this.Height);
         }
 
         private void ExitApp(object sender, EventArgs e)
@@ -135,23 +152,14 @@ namespace query_attendance
             Application.Exit();
         }
 
-        private void SetUsername(object sender, EventArgs e)
+        private void SetCredentials(object sender, EventArgs e)
         {
-            var input = ShowInputDialog("帳號設定", "請輸入員工編號:", _username);
-            if (input != null)
+            var (username, password) = ShowCredentialsDialog();
+            if (username != null && password != null)
             {
-                _username = input;
-                TryAutoQuery();
-            }
-        }
-
-        private void SetPassword(object sender, EventArgs e)
-        {
-            var input = ShowInputDialog("密碼設定", "請輸入密碼:", "", passwordMode: true);
-            if (input != null)
-            {
-                _password = input;
-                TryAutoQuery();
+                _username = username;
+                _password = password;
+                _ = QueryAndUpdateAsync();
             }
         }
 
@@ -169,9 +177,9 @@ namespace query_attendance
             if (string.IsNullOrEmpty(_username) || string.IsNullOrEmpty(_password))
             {
                 lblLine1.Text = "請先設定帳密";
-                lblLine1.ForeColor = Color.Red;
+                lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
                 lblLine2.Text = "Tray 右鍵 > 帳號/密碼";
-                lblLine2.ForeColor = Color.Yellow;
+                lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
                 return;
             }
 
@@ -179,7 +187,7 @@ namespace query_attendance
             countdownTimer.Stop();
 
             lblLine1.Text = "查詢中...";
-            lblLine1.ForeColor = Color.White;
+            lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
             lblLine2.Text = "";
 
             try
@@ -192,7 +200,7 @@ namespace query_attendance
                     _endTime = CountdownService.CalculateEndTime(_clockInTime);
 
                     lblLine1.Text = $"上班: {_clockInTime}";
-                    lblLine1.ForeColor = Color.Lime;
+                    lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
 
                     countdownTimer.Start();
                     CountdownTimer_Tick(null, null);
@@ -200,17 +208,17 @@ namespace query_attendance
                 else
                 {
                     lblLine1.Text = "查詢失敗";
-                    lblLine1.ForeColor = Color.Red;
+                    lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
                     lblLine2.Text = result.ErrorMessage ?? "請稍後重試";
-                    lblLine2.ForeColor = Color.Yellow;
+                    lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
                 }
             }
             catch (Exception ex)
             {
                 lblLine1.Text = "查詢失敗";
-                lblLine1.ForeColor = Color.Red;
+                lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
                 lblLine2.Text = ex.Message;
-                lblLine2.ForeColor = Color.Yellow;
+                lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
             }
             finally
             {
@@ -223,44 +231,55 @@ namespace query_attendance
             if (string.IsNullOrEmpty(_clockInTime)) return;
 
             lblLine2.Text = CountdownService.FormatSecondLine(_endTime);
-            lblLine2.ForeColor = CountdownService.IsOvertime(_endTime) ? Color.Orange : Color.White;
+            lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
         }
 
-        private string ShowInputDialog(string title, string prompt, string defaultValue = "", bool passwordMode = false)
+        private (string username, string password) ShowCredentialsDialog()
         {
             using (var form = new Form())
             {
-                form.Text = title;
+                form.Text = "帳號密碼設定";
                 form.FormBorderStyle = FormBorderStyle.FixedDialog;
                 form.StartPosition = FormStartPosition.CenterParent;
-                form.ClientSize = new Size(300, 130);
+                form.ClientSize = new Size(300, 150);
                 form.MaximizeBox = false;
                 form.MinimizeBox = false;
                 form.ShowInTaskbar = false;
 
-                var lbl = new Label();
-                lbl.Text = prompt;
-                lbl.Location = new Point(12, 12);
-                lbl.Size = new Size(260, 20);
-                form.Controls.Add(lbl);
+                var lblUser = new Label();
+                lblUser.Text = "員工編號:";
+                lblUser.Location = new Point(12, 12);
+                lblUser.Size = new Size(80, 20);
+                form.Controls.Add(lblUser);
 
-                var txt = new TextBox();
-                txt.Location = new Point(12, 38);
-                txt.Size = new Size(260, 22);
-                txt.Text = defaultValue;
-                txt.UseSystemPasswordChar = passwordMode;
-                form.Controls.Add(txt);
+                var txtUser = new TextBox();
+                txtUser.Location = new Point(100, 10);
+                txtUser.Size = new Size(180, 22);
+                txtUser.Text = _username ?? "";
+                form.Controls.Add(txtUser);
+
+                var lblPass = new Label();
+                lblPass.Text = "密碼:";
+                lblPass.Location = new Point(12, 42);
+                lblPass.Size = new Size(80, 20);
+                form.Controls.Add(lblPass);
+
+                var txtPass = new TextBox();
+                txtPass.Location = new Point(100, 40);
+                txtPass.Size = new Size(180, 22);
+                txtPass.UseSystemPasswordChar = true;
+                form.Controls.Add(txtPass);
 
                 var btnOk = new Button();
                 btnOk.Text = "確定";
-                btnOk.Location = new Point(110, 72);
+                btnOk.Location = new Point(110, 82);
                 btnOk.Size = new Size(75, 25);
                 btnOk.DialogResult = DialogResult.OK;
                 form.Controls.Add(btnOk);
 
                 var btnCancel = new Button();
                 btnCancel.Text = "取消";
-                btnCancel.Location = new Point(195, 72);
+                btnCancel.Location = new Point(195, 82);
                 btnCancel.Size = new Size(75, 25);
                 btnCancel.DialogResult = DialogResult.Cancel;
                 form.Controls.Add(btnCancel);
@@ -268,14 +287,17 @@ namespace query_attendance
                 form.AcceptButton = btnOk;
                 form.CancelButton = btnCancel;
 
-                txt.Focus();
+                txtUser.Focus();
 
                 if (form.ShowDialog(this) == DialogResult.OK)
                 {
-                    var result = txt.Text.Trim();
-                    return string.IsNullOrEmpty(result) ? null : result;
+                    var user = txtUser.Text.Trim();
+                    var pass = txtPass.Text.Trim();
+                    if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass))
+                        return (null, null);
+                    return (user, pass);
                 }
-                return null;
+                return (null, null);
             }
         }
     }
