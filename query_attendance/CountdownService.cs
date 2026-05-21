@@ -10,7 +10,13 @@ namespace query_attendance
 
         public static TimeSpan CalculateEndTime(string clockInTimeStr)
         {
-            if (!TimeSpan.TryParse(clockInTimeStr, out var clockIn))
+            // Extract time portion from possible "YYYY/MM/DD HH:mm" format
+            var timePart = clockInTimeStr;
+            var spaceIdx = clockInTimeStr.IndexOf(' ');
+            if (spaceIdx > 0)
+                timePart = clockInTimeStr.Substring(spaceIdx + 1);
+
+            if (!TimeSpan.TryParse(timePart, out var clockIn))
                 return EarliestEnd;
 
             var rawEnd = clockIn.Add(WorkDaySpan);
