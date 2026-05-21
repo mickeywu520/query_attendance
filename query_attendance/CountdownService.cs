@@ -20,7 +20,7 @@ namespace query_attendance
             return rawEnd;
         }
 
-        public static string FormatSecondLine(TimeSpan endTime)
+        public static string FormatSecondLine(TimeSpan endTime, string overtimeMessage = null)
         {
             var now = DateTime.Now.TimeOfDay;
 
@@ -32,7 +32,8 @@ namespace query_attendance
             else
             {
                 var overtime = now - endTime;
-                return $"該下班啦! 超時: {overtime.Hours:D2}:{overtime.Minutes:D2}:{overtime.Seconds:D2}";
+                var msg = string.IsNullOrWhiteSpace(overtimeMessage) ? "該下班啦!" : overtimeMessage;
+                return $"{msg} 超時: {overtime.Hours:D2}:{overtime.Minutes:D2}:{overtime.Seconds:D2}";
             }
         }
 

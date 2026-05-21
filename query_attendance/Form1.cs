@@ -29,6 +29,7 @@ namespace query_attendance
         private string _clockInTime;
         private TimeSpan _endTime;
         private bool _isQuerying;
+        private string _overtimeMessage;
         private AttendanceService _attendanceService;
 
         public Form1()
@@ -86,6 +87,7 @@ namespace query_attendance
             trayMenu.Items.Add("獲取時間", null, async (s, e) => await QueryAndUpdateAsync());
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("帳號密碼", null, SetCredentials);
+            trayMenu.Items.Add("下班提示詞", null, SetOvertimeMessage);
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("恢復預設", null, ResetPosition);
             trayMenu.Items.Add("離開", null, ExitApp);
@@ -163,6 +165,15 @@ namespace query_attendance
             }
         }
 
+        private void SetOvertimeMessage(object sender, EventArgs e)
+        {
+            var input = ShowTextInputDialog("下班提示詞", "請輸入下班後的提示訊息:", _overtimeMessage);
+            if (input != null)
+            {
+                _overtimeMessage = input;
+            }
+        }
+
         private async void TryAutoQuery()
         {
             if (!string.IsNullOrEmpty(_username) && !string.IsNullOrEmpty(_password))
@@ -230,7 +241,7 @@ namespace query_attendance
         {
             if (string.IsNullOrEmpty(_clockInTime)) return;
 
-            lblLine2.Text = CountdownService.FormatSecondLine(_endTime);
+            lblLine2.Text = CountdownService.FormatSecondLine(_endTime, _overtimeMessage);
             lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
         }
 
@@ -298,6 +309,58 @@ namespace query_attendance
                     return (user, pass);
                 }
                 return (null, null);
+            }
+        }
+
+        private string ShowTextInputDialog(string title, string prompt, string defaultValue = "")
+        {
+            using (var form = new Form())
+            {
+                form.Text = title;
+                form.FormBorderStyle = FormBorderStyle.FixedDialog;
+                form.StartPosition = FormStartPosition.CenterParent;
+                form.ClientSize = new Size(300, 130);
+                form.MaximizeBox = false;
+                form.MinimizeBox = false;
+                form.ShowInTaskbar = false;
+
+                var lbl = new Label();
+                lbl.Text = prompt;
+                lbl.Location = new Point(12, 12);
+                lbl.Size = new Size(260, 20);
+                form.Controls.Add(lbl);
+
+                var txt = new TextBox();
+                txt.Location = new Point(12, 38);
+                txt.Size = new Size(260, 22);
+                txt.Text = defaultValue ?? "";
+                form.Controls.Add(txt);
+
+                var btnOk = new Button();
+                btnOk.Text = "確定";
+                btnOk.Location = new Point(110, 72);
+                btnOk.Size = new Size(75, 25);
+                btnOk.DialogResult = DialogResult.OK;
+                form.Controls.Add(btnOk);
+
+                var btnCancel = new Button();
+                btnCancel.Text = "取消";
+                btnCancel.Location = new Point(195, 72);
+                btnCancel.Size = new Size(75, 25);
+                btnCancel.DialogResult = DialogResult.Cancel;
+                form.Controls.Add(btnCancel);
+
+                form.AcceptButton = btnOk;
+                form.CancelButton = btnCancel;
+
+                txt.Focus();
+
+                if (form.ShowDialog(this) == DialogResult.OK)
+                {
+                    var result = txt.Text.Trim();
+                    return result;
+                }
+                return null;
             }
         }
     }

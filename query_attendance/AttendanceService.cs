@@ -275,11 +275,11 @@ namespace query_attendance
                     if (!actual.Contains(":") || !scheduled.Contains(":"))
                         continue;
 
-                    // Return the first "上班" (clock-in) actual time
+                    // Return the first "上班" (clock-in) actual datetime
                     if (cardType.Contains("上班") || cardType.Contains("上"))
                     {
-                        var timeMatch = Regex.Match(actual, @"\d{2}:\d{2}");
-                        return timeMatch.Success ? timeMatch.Value : actual;
+                        if (!string.IsNullOrEmpty(actual) && actual.Contains(":"))
+                            return actual;
                     }
                 }
             }
