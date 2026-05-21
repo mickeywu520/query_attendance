@@ -29,7 +29,9 @@ namespace query_attendance
         private string _clockInTime;
         private TimeSpan _endTime;
         private bool _isQuerying;
+        private string _countdownPrefix;
         private string _overtimeMessage;
+        private Color _textColor = Color.FromArgb(30, 30, 30);
         private AttendanceService _attendanceService;
 
         public Form1()
@@ -56,7 +58,7 @@ namespace query_attendance
 
             lblLine1 = new Label();
             lblLine1.Text = "請設定帳密";
-            lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
+            lblLine1.ForeColor = _textColor;
             lblLine1.Font = new Font("Microsoft JhengHei", 12, FontStyle.Bold);
             lblLine1.TextAlign = ContentAlignment.MiddleCenter;
             lblLine1.Dock = DockStyle.Fill;
@@ -67,7 +69,7 @@ namespace query_attendance
 
             lblLine2 = new Label();
             lblLine2.Text = "Tray 右鍵 > 帳號/密碼";
-            lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
+            lblLine2.ForeColor = _textColor;
             lblLine2.Font = new Font("Microsoft JhengHei", 10, FontStyle.Bold);
             lblLine2.TextAlign = ContentAlignment.MiddleCenter;
             lblLine2.Dock = DockStyle.Fill;
@@ -88,13 +90,14 @@ namespace query_attendance
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("帳號密碼", null, SetCredentials);
             trayMenu.Items.Add("下班提示詞", null, SetOvertimeMessage);
+            trayMenu.Items.Add("顏色", null, SetTextColor);
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("恢復預設", null, ResetPosition);
             trayMenu.Items.Add("離開", null, ExitApp);
 
             trayIcon = new NotifyIcon();
             trayIcon.Text = "打卡查詢工具";
-            trayIcon.Icon = SystemIcons.Application;
+            trayIcon.Icon = new Icon("clock_alarm.ico");
             trayIcon.ContextMenuStrip = trayMenu;
             trayIcon.Visible = true;
             trayIcon.DoubleClick += ResetPosition;
@@ -167,11 +170,34 @@ namespace query_attendance
 
         private void SetOvertimeMessage(object sender, EventArgs e)
         {
-            var input = ShowTextInputDialog("下班提示詞", "請輸入下班後的提示訊息:", _overtimeMessage);
-            if (input != null)
+            var (prefix, msg) = ShowPromptDialog();
+            if (prefix != null && msg != null)
             {
-                _overtimeMessage = input;
+                _countdownPrefix = prefix;
+                _overtimeMessage = msg;
             }
+        }
+
+        private void SetTextColor(object sender, EventArgs e)
+        {
+            using (var dialog = new ColorDialog())
+            {
+                dialog.Color = _textColor;
+                dialog.AnyColor = true;
+                dialog.FullOpen = true;
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    _textColor = dialog.Color;
+                    ApplyTextColor();
+                }
+            }
+        }
+
+        private void ApplyTextColor()
+        {
+            lblLine1.ForeColor = _textColor;
+            lblLine2.ForeColor = _textColor;
+            this.Refresh();
         }
 
         private async void TryAutoQuery()
@@ -188,9 +214,9 @@ namespace query_attendance
             if (string.IsNullOrEmpty(_username) || string.IsNullOrEmpty(_password))
             {
                 lblLine1.Text = "請先設定帳密";
-                lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
+                lblLine1.ForeColor = _textColor;
                 lblLine2.Text = "Tray 右鍵 > 帳號/密碼";
-                lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
+                lblLine2.ForeColor = _textColor;
                 return;
             }
 
@@ -198,7 +224,7 @@ namespace query_attendance
             countdownTimer.Stop();
 
             lblLine1.Text = "查詢中...";
-            lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
+            lblLine1.ForeColor = _textColor;
             lblLine2.Text = "";
 
             try
@@ -211,7 +237,7 @@ namespace query_attendance
                     _endTime = CountdownService.CalculateEndTime(_clockInTime);
 
                     lblLine1.Text = $"上班: {_clockInTime}";
-                    lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
+                    lblLine1.ForeColor = _textColor;
 
                     countdownTimer.Start();
                     CountdownTimer_Tick(null, null);
@@ -219,17 +245,17 @@ namespace query_attendance
                 else
                 {
                     lblLine1.Text = "查詢失敗";
-                    lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
+                    lblLine1.ForeColor = _textColor;
                     lblLine2.Text = result.ErrorMessage ?? "請稍後重試";
-                    lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
+                    lblLine2.ForeColor = _textColor;
                 }
             }
             catch (Exception ex)
             {
                 lblLine1.Text = "查詢失敗";
-                lblLine1.ForeColor = Color.FromArgb(30, 30, 30);
+                lblLine1.ForeColor = _textColor;
                 lblLine2.Text = ex.Message;
-                lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
+                lblLine2.ForeColor = _textColor;
             }
             finally
             {
@@ -241,8 +267,8 @@ namespace query_attendance
         {
             if (string.IsNullOrEmpty(_clockInTime)) return;
 
-            lblLine2.Text = CountdownService.FormatSecondLine(_endTime, _overtimeMessage);
-            lblLine2.ForeColor = Color.FromArgb(30, 30, 30);
+            lblLine2.Text = CountdownService.FormatSecondLine(_endTime, _countdownPrefix, _overtimeMessage);
+            lblLine2.ForeColor = _textColor;
         }
 
         private (string username, string password) ShowCredentialsDialog()
@@ -312,40 +338,52 @@ namespace query_attendance
             }
         }
 
-        private string ShowTextInputDialog(string title, string prompt, string defaultValue = "")
+        private (string prefix, string message) ShowPromptDialog()
         {
             using (var form = new Form())
             {
-                form.Text = title;
+                form.Text = "提示詞設定";
                 form.FormBorderStyle = FormBorderStyle.FixedDialog;
                 form.StartPosition = FormStartPosition.CenterParent;
-                form.ClientSize = new Size(300, 130);
+                form.ClientSize = new Size(320, 170);
                 form.MaximizeBox = false;
                 form.MinimizeBox = false;
                 form.ShowInTaskbar = false;
 
-                var lbl = new Label();
-                lbl.Text = prompt;
-                lbl.Location = new Point(12, 12);
-                lbl.Size = new Size(260, 20);
-                form.Controls.Add(lbl);
+                var lbl1 = new Label();
+                lbl1.Text = "下班前顯示（預設: 距離下班）:";
+                lbl1.Location = new Point(12, 12);
+                lbl1.Size = new Size(290, 20);
+                form.Controls.Add(lbl1);
 
-                var txt = new TextBox();
-                txt.Location = new Point(12, 38);
-                txt.Size = new Size(260, 22);
-                txt.Text = defaultValue ?? "";
-                form.Controls.Add(txt);
+                var txt1 = new TextBox();
+                txt1.Location = new Point(12, 34);
+                txt1.Size = new Size(290, 22);
+                txt1.Text = _countdownPrefix ?? "";
+                form.Controls.Add(txt1);
+
+                var lbl2 = new Label();
+                lbl2.Text = "下班後提示（預設: 該下班啦!）:";
+                lbl2.Location = new Point(12, 66);
+                lbl2.Size = new Size(290, 20);
+                form.Controls.Add(lbl2);
+
+                var txt2 = new TextBox();
+                txt2.Location = new Point(12, 88);
+                txt2.Size = new Size(290, 22);
+                txt2.Text = _overtimeMessage ?? "";
+                form.Controls.Add(txt2);
 
                 var btnOk = new Button();
                 btnOk.Text = "確定";
-                btnOk.Location = new Point(110, 72);
+                btnOk.Location = new Point(140, 125);
                 btnOk.Size = new Size(75, 25);
                 btnOk.DialogResult = DialogResult.OK;
                 form.Controls.Add(btnOk);
 
                 var btnCancel = new Button();
                 btnCancel.Text = "取消";
-                btnCancel.Location = new Point(195, 72);
+                btnCancel.Location = new Point(225, 125);
                 btnCancel.Size = new Size(75, 25);
                 btnCancel.DialogResult = DialogResult.Cancel;
                 form.Controls.Add(btnCancel);
@@ -353,14 +391,15 @@ namespace query_attendance
                 form.AcceptButton = btnOk;
                 form.CancelButton = btnCancel;
 
-                txt.Focus();
+                txt1.Focus();
 
                 if (form.ShowDialog(this) == DialogResult.OK)
                 {
-                    var result = txt.Text.Trim();
-                    return result;
+                    var p = txt1.Text.Trim();
+                    var m = txt2.Text.Trim();
+                    return (p, m);
                 }
-                return null;
+                return (null, null);
             }
         }
     }

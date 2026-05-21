@@ -26,14 +26,15 @@ namespace query_attendance
             return rawEnd;
         }
 
-        public static string FormatSecondLine(TimeSpan endTime, string overtimeMessage = null)
+        public static string FormatSecondLine(TimeSpan endTime, string countdownPrefix = null, string overtimeMessage = null)
         {
             var now = DateTime.Now.TimeOfDay;
 
             if (now < endTime)
             {
                 var remaining = endTime - now;
-                return $"距離下班: {remaining.Hours:D2}:{remaining.Minutes:D2}:{remaining.Seconds:D2}";
+                var prefix = string.IsNullOrWhiteSpace(countdownPrefix) ? "距離下班" : countdownPrefix;
+                return $"{prefix}: {remaining.Hours:D2}:{remaining.Minutes:D2}:{remaining.Seconds:D2}";
             }
             else
             {
