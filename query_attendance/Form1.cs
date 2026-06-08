@@ -23,6 +23,8 @@ namespace query_attendance
         private NotifyIcon trayIcon;
         private ContextMenuStrip trayMenu;
         private Timer countdownTimer;
+        private Timer autoQueryTimer;
+        private DateTime? _clockInDate;
 
         private string _username;
         private string _password;
@@ -106,6 +108,11 @@ namespace query_attendance
             countdownTimer.Interval = 1000;
             countdownTimer.Tick += CountdownTimer_Tick;
 
+            autoQueryTimer = new Timer();
+            autoQueryTimer.Interval = 600000;
+            autoQueryTimer.Tick += AutoQueryTimer_Tick;
+            autoQueryTimer.Start();
+
             var baseUrl = ConfigurationManager.AppSettings["BaseUrl"] ?? "http://192.168.0.11/ehrportal";
             var companyNo = ConfigurationManager.AppSettings["CompanyNo"] ?? "84469443";
             var companyId = ConfigurationManager.AppSettings["CompanyId"] ?? "1";
@@ -152,6 +159,7 @@ namespace query_attendance
         private void ExitApp(object sender, EventArgs e)
         {
             countdownTimer.Stop();
+            autoQueryTimer.Stop();
             trayIcon.Visible = false;
             _attendanceService.Dispose();
             Application.Exit();
@@ -234,6 +242,12 @@ namespace query_attendance
                 if (result.Success && !string.IsNullOrEmpty(result.ClockInTime))
                 {
                     _clockInTime = result.ClockInTime;
+
+                    if (DateTime.TryParse(_clockInTime, out var parsed))
+                        _clockInDate = parsed.Date;
+                    else
+                        _clockInDate = DateTime.Now.Date;
+
                     _endTime = CountdownService.CalculateEndTime(_clockInTime);
 
                     lblLine1.Text = $"上班: {_clockInTime}";
@@ -269,6 +283,19 @@ namespace query_attendance
 
             lblLine2.Text = CountdownService.FormatSecondLine(_endTime, _countdownPrefix, _overtimeMessage);
             lblLine2.ForeColor = _textColor;
+        }
+
+        private async void AutoQueryTimer_Tick(object sender, EventArgs e)
+        {
+            var now = DateTime.Now;
+
+            if (now.Hour < 8 || (now.Hour == 8 && now.Minute < 30))
+                return;
+
+            if (_clockInDate.HasValue && _clockInDate.Value.Date == now.Date)
+                return;
+
+            await QueryAndUpdateAsync();
         }
 
         private (string username, string password) ShowCredentialsDialog()
